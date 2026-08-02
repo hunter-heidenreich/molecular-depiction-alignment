@@ -1,0 +1,49 @@
+# Licence for the released model weights
+
+This file governs the **trained model weights** published for this project:
+`backbone.pt`, `projection_head.pt`, and the checkpoints they are exported from.
+
+It does **not** govern the source code in this repository, which is licensed
+Apache-2.0. See [`LICENSE`](LICENSE).
+
+## Terms
+
+The weights are provided as-is for research purposes only, without guarantees of
+correctness, fitness for purpose, or warranties of any kind.
+
+- Research use only
+- No redistribution without permission
+- No commercial use without a licensing agreement
+
+For permissions beyond these terms, contact the author.
+
+## Why the weights are licensed differently from the code
+
+The weights were trained to predict the embeddings of
+[MIST-28M](https://huggingface.co/mist-models/mist-28M-ti624ev1), which is
+published under exactly the three conditions above. MIST's model card does not
+say whether those conditions are intended to reach a model trained on its
+outputs, and it carries an `apache-2.0` tag alongside them, so the question is
+genuinely open rather than settled either way.
+
+Rather than assert a reading that might grant more than is ours to grant, this
+release grants no more than MIST does. The terms above are deliberately a mirror
+of MIST's, not an independent judgement about what this project is entitled to
+license. If MIST's terms turn out not to reach these weights, this is stricter
+than it needed to be; that is the direction chosen on purpose.
+
+Note that the weights do not contain any MIST parameters and can be run without
+MIST at all, as an image encoder producing 512-dimensional vectors. These terms
+apply regardless, for the reason above.
+
+## Relationship to DINOv2
+
+The weights are a fine-tune of DINOv2 (`vit_small_patch14_reg4_dinov2.lvd142m`)
+and therefore a derivative work of it. DINOv2 is Apache-2.0, whose section 4
+permits a derivative work to be distributed under different terms provided the
+original's conditions are still met. They are: DINOv2's attribution and the
+Apache-2.0 licence text travel with every distribution of these weights, in
+[`NOTICE`](NOTICE) and [`LICENSE`](LICENSE) respectively.
+
+Nothing here restricts DINOv2 itself, which remains available from its authors
+under Apache-2.0.

@@ -1,0 +1,39 @@
+# Arm A: contrastive alignment with the SigLIP sigmoid pairwise loss.
+#
+# A track describes the experiment and a profile describes the machine, so this must run unchanged
+# on a Mac and on a rented A100. It must differ from arm_b_predictive.yaml only in `objective` and
+# `loss` (invariant 7).
+
+name: arm_a_siglip
+objective: siglip
+
+text_tower:
+  model_id: mist-models/mist-28M-ti624ev1
+  pooling: cls # first token, never mean; see invariant 3
+  frozen: true
+  embed_dim: 512
+
+vision_tower:
+  model_id: vit_small_patch14_reg4_dinov2.lvd142m
+  embed_dim: 384
+  image_size: 224 # not the 518 the checkpoint was trained at
+  trainable: projection_only # projection_only | lora | top_blocks
+
+projection:
+  dim: 512
+  hidden_dim: null # null is a single linear layer
+  dropout: 0.0
+
+loss:
+  logit_scale_init: 2.3026 # log(10), the SigLIP paper's initialization
+  logit_bias_init: null # null derives log(1/(B-1)) from the batch actually used
+  learnable: true
+
+optim:
+  lr: 1.0e-4
+  weight_decay: 0.05
+  epochs: 24 # measured at 1M: Arm B is flat from epoch 17
+  warmup_frac: 0.05 # a fraction of the run, never an absolute step count
+  batch_size: 256 # here, not in the profile: it sets Arm A's negative count
+
+seed: 0

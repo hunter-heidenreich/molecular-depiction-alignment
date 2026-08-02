@@ -1,0 +1,98 @@
+# --- Python bytecode and build artifacts (regenerable) ---
+__pycache__/
+*.py[cod]
+*.so
+/build/
+/dist/
+*.egg-info/
+
+# --- Virtual environments (regenerable: `uv sync`) ---
+.venv/
+venv/
+
+# --- Tool caches (regenerable) ---
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# --- Datasets (NOT regenerable cheaply; deposited externally) ---
+# Depiction sets are large and slow to build (RanDepict throughput is the
+# bottleneck). They are never committed. Provenance
+# and checksums live in data/MANIFEST.yaml, which IS committed, so a clone can
+# reconstruct or re-download exactly what a run used.
+#
+# data/external/ additionally holds eval-only corpora (MolParser / WildMol).
+# Those are non-commercial and MUST NOT be redistributed. See
+# PROVENANCE.md.
+#
+# Ignore the *contents* but keep the directories, so a fresh clone has the
+# layout already in place. A bare `/data/raw/` would exclude the directory
+# itself, and git does not descend into an excluded directory, so the .gitkeep
+# re-include below would never match.
+/data/raw/*
+/data/processed/*
+/data/external/*
+!/data/raw/.gitkeep
+!/data/processed/.gitkeep
+!/data/external/.gitkeep
+
+# The scaffold splits ARE committed, and have to be. A split is a pure function
+# of the molecules and the fractions, but "the molecules" depends on RDKit's
+# scaffold perception, so regenerating against a different RDKit build can give
+# a different partition. Committing them is what makes a probe number
+# comparable across clones rather than merely reproducible within one.
+# Allow-list the CSVs specifically rather than the directory. Un-ignoring the
+# directory alone would track everything dropped into it, and what must never be
+# committed there is exactly the thing that lands there by accident: a labels
+# file or a molecule dump from the upstream datasets, which this project does
+# not redistribute.
+!/data/processed/splits/
+/data/processed/splits/*
+!/data/processed/splits/*.csv
+
+# Leaked-key lists name molecules found in an evaluation set, and one of those
+# sets may not be redistributed in any form (invariant 2). The dedup report
+# beside them carries the counts and is safe to commit; these are not.
+*.leaked_keys.txt
+
+# --- Training outputs (regenerable, but expensive: rented-GPU hours) ---
+# Checkpoints and TensorBoard event files. Keep them out of git; promote the
+# ones worth keeping to a release or an external deposit.
+/checkpoints/
+/runs/
+/outputs/
+
+# Sample depictions written by generation/scripts/01_bench_depict.py --save-samples.
+# Eyeball output, regenerable in seconds.
+/generation/samples/
+*.ckpt
+*.pt
+*.pth
+
+# --- Model weight caches (regenerable: re-download) ---
+.cache/
+/hf_cache/
+
+# --- OS / editor noise ---
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# Exported publishable weights. Built artifacts, and large: a full ViT-S/14-reg
+# backbone per model. They are reproducible from a committed checkpoint via
+# scripts/54_export_weights.py, and they belong on a model host, not in git.
+/release/
+
+# --- Keep directory sentinels and per-directory docs ---
+!.gitkeep
+!README.md
+
+# --- NOTE: uv.lock IS committed. ---
+# It is the reproducibility record: it pins the exact rdkit build, which
+# determines canonical-SMILES and InChIKey output, which in turn determines
+# whether the eval-leakage dedup is still valid. Do not add it here.

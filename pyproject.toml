@@ -1,0 +1,205 @@
+[project]
+name = "molecular-depiction-alignment"
+version = "1.0.0"
+description = "Aligning molecular depictions to a frozen chemistry encoder: contrastive (SigLIP) vs predictive (JEPA-flavored) alignment, compared on one data and eval stack."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Hunter Heidenreich" }]
+requires-python = ">=3.11"
+classifiers = [
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+dependencies = [
+    "torch>=2.4",           # MPS for local dev, CUDA on rented A10/A100; no upper pin so the rented image can take the CUDA build it ships with
+    "torchvision>=0.19",
+    "timm>=1.0.9",          # DINOv2 ViT-S/14 -reg checkpoint loading
+    "transformers>=4.44",   # frozen MIST text tower
+    "safetensors>=0.4.3",
+    "mdalign-chem",         # the shared identity contract (canonical SMILES, InChIKey, Kekulization, drug-like filter); one copy, also depended on by generation/, so the two environments cannot drift apart. Pins the exact rdkit build for the same reason.
+    "smirk>=0.2.0",         # MIST's tokenizer (Apache-2.0, Rust; macOS arm64 wheels exist for cp311-cp313)
+    "pydantic>=2.5.0",
+    "pyyaml>=6.0",
+    "numpy>=1.26",
+    "pillow>=10.0",
+    "scikit-learn>=1.4",    # MoleculeNet linear probe
+    "tensorboard>=2.16",    # training curves; deliberate deviation from the house no-tracking norm
+    "tqdm>=4.60.0",
+    "pyarrow>=25.0.0",
+]
+
+# No `depict` extra. RanDepict lives in the nested `generation/` project, which
+# has its own pyproject and its own uv.lock.
+#
+# This is not a style preference, it is forced. RanDepict pulls imgaug, which
+# calls `np.sctypes`, removed in NumPy 2.0. Torch requires NumPy 2.x. The two
+# cannot share an environment, and because a uv workspace resolves all members
+# against a single lockfile, a workspace member cannot fix it either. Only a
+# fully separate project with a separate lock can hold both pins.
+#
+# `generation/pyproject.toml` pins RDKit to the exact version resolved here.
+# That pin is load-bearing: RDKit determines canonical-SMILES and InChIKey
+# output, so if the two environments drifted, the identity key on the render
+# side would stop matching the identity key on the MIST side (invariant 1) and
+# the eval-leakage dedup would silently stop being valid. Verified equal.
+#
+
+[project.scripts]
+mdalign = "mdalign.cli:main"
+
+[tool.uv.sources]
+# Path dependency, not a published package. `chem/` is deliberately rdkit-only
+# so that generation/ can depend on it too; see chem/pyproject.toml for why it
+# must never grow a torch or pydantic dependency.
+mdalign-chem = { path = "chem", editable = true }
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[dependency-groups]
+dev = [
+    "basedpyright>=1.39.0",
+    "hypothesis>=6.100.0",
+    "pre-commit>=4.0.0",
+    "pytest>=8.0.0",
+    "pytest-cov>=7.0.0",
+    "ruff>=0.14.0",
+]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "C4",  # flake8-comprehensions
+    "UP",  # pyupgrade
+    "RUF", # Ruff-specific rules
+    "PTH", # flake8-use-pathlib (prefer pathlib.Path over os.path)
+    "T20", # flake8-print (no stray print/pprint)
+    "BLE", # flake8-blind-except (never swallow bare/Exception)
+    "TRY", # tryceratops (exception anti-patterns)
+    "LOG", # flake8-logging (logging API misuse)
+    "G",   # flake8-logging-format (use %-style, not f-strings, in log calls)
+    "SIM", # flake8-simplify (stylistic simplifications)
+    "RET", # flake8-return (fail-fast return flow)
+    "PLE", # pylint errors (real bugs)
+    "PLW", # pylint warnings (real concerns)
+    "PLC", # pylint conventions
+    "PLR", # pylint refactor (complexity caps PLR09xx ignored; PLR2004 scoped per-file)
+    "ANN", # flake8-annotations (src/ only)
+    "D",   # pydocstyle (src/ only; Google convention)
+    "NPY", # NumPy-specific rules (legacy np.random.seed, deprecated aliases)
+]
+ignore = [
+    "TRY003",  # long messages in raise; not worth subclassing for every site
+    "PLR0911", # too-many-return-statements: cap is advisory; readable fail-fast beats artificial splits
+    "PLR0912", # too-many-branches: config resolution and eval dispatch are intrinsically branchy
+    "PLR0913", # too-many-arguments: training and eval entry points need many knobs
+    "PLR0915", # too-many-statements: same reasoning as PLR0912
+    # ANN401: `Any` is the honest annotation at the boundaries we have -- Pydantic
+    # validator inputs, and the rdkit / torch.hub / transformers surfaces, all of
+    # which are untyped or dynamically typed. Mirrors the basedpyright
+    # reportAny/reportExplicitAny disables below, same rationale and scope.
+    "ANN401",
+    # D105: dunder methods are self-explanatory by name; docstrings add noise.
+    "D105",
+    # D107: Google convention documents __init__ args in the class docstring (D101).
+    "D107",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# ANN and D are scoped to src/ only. scripts/ is a user-output surface where
+# print is the idiom, and its drivers are deliberately thin.
+"scripts/**" = ["T20", "PLR2004", "PLC0415", "ANN", "D"]
+# The nested generation project keeps the same script conventions. Linted from
+# here so one `ruff check .` covers both projects, even though they resolve and
+# install separately.
+"generation/scripts/**" = ["T20", "PLR2004", "PLC0415", "ANN", "D"]
+# tests use many literal assertions and per-test imports; magic values and lazy
+# imports are idiomatic there.
+"tests/**" = ["PLR2004", "PLC0415", "ANN", "D"]
+"chem/tests/**" = ["PLR2004", "PLC0415", "ANN", "D"]
+# cli is the CLI entry point.
+"src/mdalign/cli.py" = ["T20"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["mdalign", "mdalign_chem"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+line-ending = "auto"
+
+[tool.basedpyright]
+# Research codebase -- scoped to real-bug diagnostics, not annotation coverage.
+# torch, rdkit, and timm are untyped or partially typed, which makes the
+# "Unknown*" family noise-dominated.
+pythonVersion = "3.11"
+include = ["src/mdalign", "chem/src/mdalign_chem"]
+typeCheckingMode = "standard"
+
+# Annotation-presence / untyped-dep noise -- not actionable without stubs.
+reportMissingTypeArgument = "none"
+reportUnknownMemberType = "none"
+reportUnknownVariableType = "none"
+reportUnknownArgumentType = "none"
+reportUnknownParameterType = "none"
+reportMissingParameterType = "none"
+reportAny = "none"
+reportExplicitAny = "none"
+reportUnannotatedClassAttribute = "none"
+reportImplicitOverride = "none"
+reportUnusedCallResult = "none"
+
+# Pydantic models (frozen=True) legitimately narrow inherited field types in
+# subclasses. The Liskov "mutable-so-invariant" concern does not apply when the
+# class is frozen.
+reportIncompatibleVariableOverride = "none"
+
+[tool.pytest.ini_options]
+# chem/ is a separate installable project but is installed into this
+# environment as a path dependency, so its tests run here. One `uv run pytest`
+# covers the identity contract and the training stack together, which is what
+# keeps the contract from being tested only in the environment that happens to
+# be convenient. generation/ has its own run; it needs a JVM.
+testpaths = ["tests", "chem/tests"]
+addopts = "-ra --strict-markers --strict-config"
+xfail_strict = true
+markers = [
+    "slow: long-running tests",
+    "gpu: requires CUDA (skipped on macOS and in CI)",
+    "depict: requires the nested generation/ project and a JVM (skipped in CI)",
+    "network: downloads model weights or datasets (skipped in CI)",
+]
+
+[tool.coverage.run]
+source = ["src/mdalign", "chem/src/mdalign_chem"]
+branch = true
+parallel = true
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "if __name__",
+]

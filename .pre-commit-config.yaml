@@ -1,0 +1,36 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-added-large-files
+        # Depiction sets and checkpoints are gitignored, but this is the backstop
+        # for a stray artifact committed from a path that slipped the ignore.
+        # uv.lock is exempt: it is legitimately large (~570 KB) and must be
+        # committed, so raising the ceiling to fit it would blunt the check.
+        args: [--maxkb=512]
+        exclude: ^uv\.lock$
+      - id: check-merge-conflict
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    # Keep in step with the ruff version uv.lock resolves. If they drift, the
+    # hook and CI's lint job enforce different rule behavior and a commit can
+    # pass locally then fail in CI.
+    rev: v0.15.22
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+
+  - repo: local
+    hooks:
+      - id: basedpyright
+        name: basedpyright
+        entry: uv run basedpyright
+        language: system
+        types: [python]
+        pass_filenames: false
+        files: ^src/mdalign/

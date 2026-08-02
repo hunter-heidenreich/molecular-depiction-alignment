@@ -1,0 +1,43 @@
+# v2, Arm A (contrastive), LoRA-adapted backbone. One of four v2 tracks: {arm_a, arm_b} x {lora, top_blocks},
+# the arms compared within a mode and the modes swept. Must differ from v2_arm_b_predictive_lora.yaml
+# only in `objective` and `loss` (invariant 7); `assert_comparable` refuses the pair otherwise.
+
+name: v2_arm_a_siglip_lora
+objective: siglip
+
+text_tower:
+  model_id: mist-models/mist-28M-ti624ev1
+  pooling: cls # first token, never mean; see invariant 3
+  frozen: true
+  embed_dim: 512
+
+vision_tower:
+  model_id: vit_small_patch14_reg4_dinov2.lvd142m
+  embed_dim: 384
+  image_size: 224 # 518 did not transfer to real depictions, and would confound the unfreeze
+  trainable: lora
+  lora_rank: 16 # qkv and proj of all 12 blocks: 442,368 trainable params against the head's 197,120
+  lora_alpha: 32.0 # alpha/rank is the applied multiplier, so alpha tracks 2x rank and rank is the dial
+
+projection:
+  dim: 512
+  hidden_dim: null # null is a single linear layer
+  dropout: 0.0
+
+loss:
+  logit_scale_init: 2.3026 # log(10), the SigLIP paper's initialization
+  logit_bias_init: null # null derives log(1/(B-1)) from the batch actually used
+  learnable: true
+
+optim:
+  lr: 1.0e-4
+  weight_decay: 0.05
+  epochs: 24 # from the frozen-backbone runs; the unfrozen curve is unmeasured
+  warmup_frac: 0.05 # a fraction of the run, never an absolute step count
+  batch_size: 256 # here, not in the profile: it sets Arm A's negative count
+  backbone_lr_mult: 0.1 # one scalar for both arms; a per-arm schedule would break invariant 7
+
+eval:
+  centroid_sample: 50000 # the centroid is re-estimated each epoch by a pass over train
+
+seed: 0

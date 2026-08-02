@@ -1,0 +1,57 @@
+molecular-depiction-alignment
+Copyright 2026 Hunter Heidenreich
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+------------------------------------------------------------------------------
+DINOv2
+------------------------------------------------------------------------------
+
+The model weights released with this project are a fine-tune of DINOv2,
+specifically the `vit_small_patch14_reg4_dinov2.lvd142m` checkpoint distributed
+via `timm`, and are therefore a derivative work of it.
+
+    DINOv2: Learning Robust Visual Features without Supervision
+    Maxime Oquab, Timothee Darcet, Theo Moutakanni, et al.
+    Meta AI Research, 2023.  arXiv:2304.07193
+    https://github.com/facebookresearch/dinov2
+
+DINOv2 is licensed under the Apache License, Version 2.0. This attribution and
+the Apache-2.0 license text travel with any distribution of the resulting
+weights.
+
+------------------------------------------------------------------------------
+MIST-28M
+------------------------------------------------------------------------------
+
+This project aligns into the embedding space of MIST-28M, which is used frozen:
+it is not modified and not redistributed here.
+
+    Foundation Models for Discovery and Exploration in Chemical Space
+    Alexius Wadell, Anoushka Bhutani, Victor Azumah, et al., 2025.
+    arXiv:2510.18900
+    https://huggingface.co/mist-models/mist-28M-ti624ev1
+
+MIST-28M is published by its authors under the Apache License, Version 2.0.
+
+------------------------------------------------------------------------------
+Other components
+------------------------------------------------------------------------------
+
+Built with RDKit (BSD-3-Clause), PyTorch (BSD-3-Clause), timm (Apache-2.0),
+transformers (Apache-2.0), RanDepict (MIT), smirk (Apache-2.0), Indigo
+(Apache-2.0) and CDK (LGPL-2.1). These are used as dependencies and are not
+redistributed here. They are named descriptively; none of those projects
+endorse this work.
+
+------------------------------------------------------------------------------
+Data
+------------------------------------------------------------------------------
+
+Training molecules come from PubChem, which is the sole molecule source.
+
+WildMol-10k, from MolParser-7M (CC-BY-NC-SA-4.0), is used for evaluation only.
+It is never trained on and is not redistributed in any form, including derived
+feature caches.
+
+See PROVENANCE.md for the full record.

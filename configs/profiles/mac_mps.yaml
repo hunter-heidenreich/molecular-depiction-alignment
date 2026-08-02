@@ -1,0 +1,11 @@
+# Local development on Apple Silicon.
+
+name: mac_mps
+device: mps
+dtype: float32 # bf16 support on MPS is uneven
+batch_size: 128 # precompute only, and the tower is frozen, so chunking cannot change its output
+num_workers: 8
+pin_memory: false # not meaningful on unified memory
+gradient_checkpointing: false
+compile: false # torch.compile on MPS is not worth the startup cost here
+max_molecules: null # null means "all". A cap here truncates a run silently; pass --limit instead

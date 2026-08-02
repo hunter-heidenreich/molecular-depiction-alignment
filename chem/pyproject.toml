@@ -1,0 +1,32 @@
+[project]
+name = "mdalign-chem"
+version = "1.0.0"
+description = "The molecular identity contract, shared by the training stack and the depiction generator."
+readme = "README.md"
+# Floor is 3.10, not the root project's 3.11, because generation/ runs as low as
+# 3.10 for RanDepict's sake and must be able to depend on this.
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+
+# RDKit and nothing else, deliberately. This package is depended on by two
+# environments whose dependency sets are mutually incompatible: the root project
+# needs NumPy 2 for torch, and generation/ needs NumPy 1 for RanDepict. Any
+# dependency added here has to be installable in both, so the safe rule is to
+# add none. In particular: no torch, no transformers, no pydantic.
+#
+# The version is pinned rather than floored. RDKit determines canonical-SMILES
+# and InChIKey output, which is the identity key both environments must agree on
+# (invariant 1) and the key the eval-leakage dedup compares. A floor would let
+# the two environments resolve to different builds, which is the exact silent
+# drift this package exists to prevent.
+dependencies = ["rdkit==2026.3.4"]
+
+[dependency-groups]
+dev = ["pytest>=8.0.0"]
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

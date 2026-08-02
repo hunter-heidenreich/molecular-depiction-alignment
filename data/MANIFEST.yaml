@@ -1,0 +1,400 @@
+# Data provenance manifest.
+#
+# The contents of data/ are gitignored; this file is not. It is the record that
+# lets a clone reconstruct exactly what a run consumed. Add an entry when a
+# dataset is first pulled, and record the resolved version and checksum rather
+# than "latest".
+#
+# License terms for each source are in `PROVENANCE.md`. The
+# `use` field below is load-bearing: `eval_only` sources must never reach a
+# training set.
+
+sources:
+  - name: pubchem-cid-smiles
+    source: PubChem Compound bulk export
+    url: https://ftp.ncbi.nlm.nih.gov/pubchem/Compound/Extras/CID-SMILES.gz
+    version: 2026-07-18 snapshot
+    sha256: 7b8bcc1c08ddcd25ecc051cd98a6bdde7bdb3ba29d3914d293b450c2e7e3f079
+    bytes: 1478085816
+    retrieved: 2026-07-18
+    license: public domain (PubChem-computed structure data)
+    use: train
+    path: data/raw/CID-SMILES.gz
+    notes: >
+      124,001,517 rows. PubChem regenerates this file regularly, so the URL is
+      not a stable identifier for what was used; the checksum is. Only the
+      PubChem-computed canonical SMILES column is consumed. Depositor-contributed
+      annotations, which are what NCBI's third-party-material caveat concerns,
+      are not used. Sole molecule source by decision.
+
+  - name: wildmol-10k
+    source: UniParser/MolParser-7M, config test_simple_10k
+    url: https://huggingface.co/datasets/UniParser/MolParser-7M
+    version: test_simple_10k/train-00000-of-00001.parquet
+    sha256: d412ed9024f29314fd6eb5f3447388b1934dd9a2c21b914f0d4fa23719bee70f
+    retrieved: 2026-07-18
+    license: CC-BY-NC-SA-4.0 (non-commercial)
+    use: eval_only
+    path: data/external/wildmol-10k.parquet
+    notes: >
+      The OOD slice: 10,000 real depictions from patents and papers. NEVER
+      trained on, NEVER redistributed (invariant 2). The project calls this
+      WildMol-10k; the repo config name is test_simple_10k. Captions are
+      extended-SMILES ("<core><sep>" plus annotation tags), so only the core is
+      a structure. 8,547/10,000 rows yield an InChIKey; the remainder carry
+      wildcard atoms and have no key by construction. Note this source is
+      share-alike, the term that dropped ChEMBL as a source; it does not bite
+      because the data is never trained on or redistributed.
+
+  - name: moleculenet-bbbp
+    source: DeepChem MoleculeNet
+    url: https://deepchemdata.s3.us-west-1.amazonaws.com/datasets/BBBP.csv
+    version: as published 2026-07-18
+    sha256: d07a38487aeac5cee5508413e468043ef3097451d2a112701c2d60be9ec6b662
+    bytes: 148743
+    retrieved: 2026-07-18
+    license: see PROVENANCE.md; MIT covers deepchem's code, not this dataset
+    use: probe
+    path: data/external/BBBP.csv
+    notes: >
+      Blood-brain barrier penetration, binary, column p_np. 2,050 rows, of which
+      2,039 yield an InChIKey; 11 SMILES are unparseable. That is a long-known
+      upstream defect, reported rather than repaired, so the loss shows up in the
+      coverage report instead of being silently patched. It is not a claim of
+      parity with published baselines: the splitter also drops 68 duplicate
+      InChIKeys, leaving 1,971 molecules, so this probe's denominator differs
+      from a published BBBP number regardless. Scaffold-split, see
+      data/processed/splits/.
+
+  - name: moleculenet-esol
+    source: DeepChem MoleculeNet (Delaney)
+    url: https://deepchemdata.s3.us-west-1.amazonaws.com/datasets/delaney-processed.csv
+    version: as published 2026-07-18
+    sha256: 8c06a76f0c6487d29ab0f903e6a7a7139f189ab3c1178f159c8be8964602f189
+    bytes: 96699
+    retrieved: 2026-07-18
+    license: see PROVENANCE.md; MIT covers deepchem's code, not this dataset
+    use: probe
+    path: data/external/delaney-processed.csv
+    notes: >
+      Aqueous solubility, regression. 1,128 rows, all keyable. The target is
+      "measured log solubility in mols per litre". The file also ships an "ESOL
+      predicted log solubility" column, which is Delaney's own model output;
+      probing against it would score a model against another model and look
+      strong for the wrong reason. The loader raises rather than guessing if the
+      measured column is absent.
+
+  - name: moleculenet-bace
+    source: DeepChem MoleculeNet
+    url: https://deepchemdata.s3.us-west-1.amazonaws.com/datasets/bace.csv
+    version: as published 2026-07-25
+    sha256: f3fb9ce90bada3e2bd6148b0df13f8f8145a357bf87df0dd5b391ede974fc737
+    bytes: 3897767
+    retrieved: 2026-07-25
+    license: see PROVENANCE.md; MIT covers deepchem's code, not this dataset
+    use: probe
+    path: data/external/bace.csv
+    notes: >
+      BACE-1 inhibition, the third probe task. 1,513 rows, all keyable and
+      unique. The file ships two labels on the same molecules: a binary
+      inhibitor flag (column Class, 45.7% positive) and the continuous pIC50 it
+      was thresholded from (range 2.54 to 10.52, mean 6.52). Both are probed, as
+      bace_class beside BBBP and bace_reg beside ESOL, so a second classification
+      point and a second regression point come from one render. The SMILES
+      column is `mol`; the loader raises rather than guessing if either the
+      target column or `mol` is absent. Target binding is a different property
+      axis from BBBP's permeability and ESOL's solubility, which is the point:
+      it tests whether alignment injects target-relevant structure or only bulk
+      physicochemistry. Scaffold-split, see data/processed/splits/.
+
+      Dedup (invariant 4): zero overlap with the 20K training set; four molecules
+      overlap the 1M training set (one in the probe test split). Those four were
+      pruned from the 1M training manifest and the 1M heads retrained on the
+      pruned set before any 1M BACE probe was read.
+
+  - name: moleculenet-lipophilicity
+    source: DeepChem MoleculeNet
+    url: https://deepchemdata.s3.us-west-1.amazonaws.com/datasets/Lipophilicity.csv
+    version: as published 2026-07-25
+    sha256: aed41590cb30609d51d8e08ad3ff06495a76e80e211358801f596b10da69bacd
+    bytes: 282606
+    retrieved: 2026-07-25
+    license: see PROVENANCE.md; MIT covers deepchem's code, not this dataset
+    use: probe
+    path: data/external/Lipophilicity.csv
+    notes: >
+      Octanol/water logD at pH 7.4, the fourth probe task and the second
+      physicochemical regression beside ESOL. 4,200 rows, all keyable and unique.
+      Target column is `exp` (measured); the loader raises if it or `smiles` is
+      absent. Added to separate "solubility is hard for alignment" from
+      "physicochemical regression is hard": alignment is null on both.
+
+      Dedup (invariant 4): one molecule overlaps the 20K training set, 38 overlap
+      the 1M set. The 38 were pruned from the 1M training manifest (with BACE's 4)
+      and the 1M heads retrained before any Lipophilicity number was read. The 20K
+      overlap is untouched because Lipophilicity is not run at 20K.
+
+  - name: moleculenet-tox21
+    source: DeepChem MoleculeNet
+    url: https://deepchemdata.s3.us-west-1.amazonaws.com/datasets/tox21.csv.gz
+    version: as published 2026-07-26
+    sha256: 45d09792492ce049039dd24aa27b07fc79ce20c573187d4d90bcd178c0c0d360
+    bytes: 122925
+    retrieved: 2026-07-26
+    license: see PROVENANCE.md; MIT covers deepchem's code, not this dataset
+    use: probe
+    path: data/external/tox21.csv.gz
+    notes: >
+      12-assay toxicity panel with sparse labels (7,831 molecules, gzipped). Two
+      endpoints are probed as a within-dataset property contrast:
+      NR-Aromatase (aromatase/CYP19A1 enzyme inhibition, target-activity) and
+      SR-MMP (mitochondrial membrane potential, physiology). The loader reads one
+      endpoint and drops rows with no label for it (a blank means the assay was
+      not run, not inactive). Endpoints were chosen after screening all 12 for
+      MIST-direct ceiling: the obvious pick NR-AR sits at the floor (test AUC
+      0.53) and was discarded; NR-Aromatase and SR-MMP read cleanly (0.72, 0.72).
+
+      Dedup (invariant 4): each endpoint overlaps the 1M training set by 39
+      molecules (45 union), 2 each at 20K. The 1M union was pruned from the
+      training manifest and the heads retrained before any Tox21 number was read.
+
+# Derived artifacts, listed so a clone knows what should be reproducible and how.
+derived:
+  - name: train-molecules-1k
+    path: data/processed/train_molecules_1k.csv
+    sha256: 28c11bd2399b6dc56dce22bca1270e1a0946351a2aed1ccad1599abbe767b8d8
+    produced_by: scripts/10_sample_pubchem.py --count 1000 --seed 0
+    from: pubchem-cid-smiles
+    notes: >
+      1,000 drug-like organics, uniformly reservoir-sampled from a full scan of
+      all 124,001,517 rows. Verified zero
+      InChIKey overlap with every eval set; see data/processed/dedup_report.md.
+
+  - name: dedup-report
+    path: data/processed/dedup_report.md
+    produced_by: scripts/11_dedup_eval_sets.py
+    notes: >
+      Invariant 4's build artifact. Reports overlap AND per-set key coverage, and
+      includes a positive control confirming the check detects leakage that is
+      deliberately injected. Without that control a zero would be unfalsifiable
+      at this scale: expected chance overlap for 1,000 molecules against
+      WildMol-10k is 0.067.
+
+  - name: probe-splits
+    path: data/processed/splits/
+    produced_by: scripts/12_split_probes.py
+    from: [moleculenet-bbbp, moleculenet-esol, moleculenet-bace, moleculenet-lipophilicity, moleculenet-tox21]
+    notes: >
+      Bemis-Murcko scaffold splits, requested 80/10/10, deterministic and
+      seedless. No scaffold appears in more than one split, asserted at write
+      time and in tests. BACE is split under both label forms (bace_class,
+      bace_reg); the two share molecules in one file order, so the deterministic
+      split places them identically and the two probes score the same held-out
+      molecules.
+
+      Columns are `inchikey` and `scaffold` ONLY, the scaffold being the
+      Bemis-Murcko ring system derived here rather than a source row. The
+      partition is this project's own work and is committed; the source
+      molecules and measured labels belong to the upstream datasets and are not
+      redistributed here.
+      load_probe_split reads the keys and joins the rest from the user's copy
+      under data/external/, so running a probe needs those source files. See
+      PROVENANCE.md.
+
+      A blank `scaffold` is not a missing value. Acyclic molecules have no
+      Bemis-Murcko scaffold and RDKit returns an empty string for them, so they
+      form one group under that key and are placed whole like any other group.
+      Verified on the shipped files: blank corresponds exactly to ring-free in
+      both directions, and every blank row is in train, none in valid or test.
+      The share varies a lot by set, and on two of them it is a real train/test
+      shift worth knowing about when reading a probe number: ESOL 316/1,117
+      (35% of train, 0% of valid and test), tox21_nr_aromatase 1,522/5,813,
+      tox21_sr_mmp 1,467/5,803, BBBP 95/1,971, BACE 5/1,513, Lipophilicity
+      5/4,200.
+
+      The committed BBBP and ESOL splits do NOT land on 80/10/10. Measured on
+      the shipped files: BBBP is 82.7/10.4/6.9 and ESOL is 80.8/10.1/9.1; the
+      other five sets are exactly 80/10/10. The cause is a denominator bug in
+      splits.py, since fixed: it sized the caps against the row count before
+      duplicate InChIKeys were dropped, so train overshot and the held-out parts
+      were squeezed. Only BBBP and ESOL carry duplicates, which is why only they
+      moved. The files are kept as they are because they are what every reported
+      probe number was computed on, so regenerating them now reproduces the
+      other five sets exactly and changes BBBP and ESOL.
+
+  - name: pairs-1k
+    path: data/processed/pairs_1k/
+    produced_by: generation/scripts/20_build_pair_set.py --per-molecule 2
+    from: train-molecules-1k
+    notes: >
+      1,996 depictions of 1,000 molecules (4 failed: RanDepict
+      returned no image). Each row carries the image path, the identity key from
+      the INPUT molecule, the Kekulized string actually rendered, and the
+      cxSMILES with atom coordinates for a possible grounding follow-on. 81.4% of depictions
+      round-trip to the input InChIKey; the rest lost wedge bonds, which is why
+      identity is never re-derived from the cxSMILES.
+
+  - name: train-molecules-20k
+    path: data/processed/train_molecules_20k_clean.csv
+    sha256_pre_prune: d8fdb57ffc7b6d0211948cf6832c7da2ff3bc83c35170a470ac4c4e7c89ff384
+    produced_by: scripts/10_sample_pubchem.py --count 20000 --seed 0, then scripts/11_dedup_eval_sets.py --prune
+    from: pubchem-cid-smiles
+    notes: >
+      19,998 drug-like organics from the same full 124,001,517-row scan as the 1k
+      set. The first artifact where eval-leakage pruning did real work: 2
+      molecules overlapped eval sets (1 WildMol-10k, 1 ESOL) and were removed,
+      against ~1.3 expected by chance. Re-checked clean afterwards with the
+      positive control passing 9/9.
+
+      Kekulization-convention divergence measured at 6.85% here (1,370 of
+      20,000), refining the 5.8% measured on the 1k sample. The 1k figure was an
+      underestimate.
+
+  - name: train-molecules-1m
+    path: data/processed/train_molecules_1m_clean.csv
+    sha256_pre_prune: a8489bfa141eb2f11e8f6e3820a1eb0596b745a0a56d2dc7e191fd364e156b28
+    produced_by: scripts/10_sample_pubchem.py --count 1000000 --seed 0, then scripts/11_dedup_eval_sets.py --prune
+    from: pubchem-cid-smiles
+    notes: >
+      999,914 drug-like organics from the same full 124,001,517-row scan. The
+      cheap string pre-filter accepted 90.5% of rows; the full filter accepted
+      96.6% of the sampled pool, rejecting mostly on size (2.91%) and disallowed
+      elements (0.46%).
+
+      Eval-leakage pruning removed 86 molecules: 65 WildMol-10k, 13 BBBP, 10
+      ESOL. That is 43x the 2 removed at 20K and the first time the check has
+      operated on a set large enough for chance overlap to be unambiguous.
+      Re-checked clean afterwards, positive control 9/9.
+
+      Kekulization-convention divergence measured at 6.724% here (67,242 of
+      1,000,000). This supersedes the 6.85% at 20K and the 5.8% at 1k as the
+      reference figure: at this sample size the estimate is stable and the
+      earlier ones were small-sample noise around it.
+
+      This set exists because 20K could not supply Arm A a contrastive regime.
+      At 32K training rows a 16,384 batch is two steps per epoch, so the data
+      regime and the batch regime were the same constraint and neither could be
+      satisfied.
+
+  - name: pairs-1m
+    path: data/processed/pairs_1m/
+    produced_by: generation/scripts/20_build_pair_set.py --per-molecule 2 --shards 12, then 21_merge_shards.py
+    from: train-molecules-1m
+    notes: >
+      1,995,454 depictions of 999,705 molecules, 70 minutes over 12 concurrent
+      shards. 4,332 failures were recorded (0.22%), against 4,374 depictions
+      missing from the 1,999,828 attempted. The 42-row gap is not an error in
+      either number: a molecule that cannot be kekulized is recorded once and
+      skipped before the per-depiction loop, so it costs two depictions. 42
+      molecules failed that way and 4,290 individual depictions failed, and
+      2*42 + 4,290 = 4,374. At 1k and 20K no molecule failed kekulization, which
+      is why the same arithmetic closes exactly there. 80.1% round-trip to the input
+      InChIKey, consistent with 81.4% at 1k and 80.3% at 20K.
+
+      SHARDED, and that is part of what reproduces it: each shard offsets the
+      RanDepict seed by its index, so a 12-shard run is not byte-identical to an
+      unsharded one at the same seed. The merge step verifies the shards were
+      disjoint by checking for repeated image paths.
+
+      Observed 475 depictions/s aggregate, about 142,500/hour per process
+      against the 173,479/hour measured single-process in the benchmark, an 18% per-process
+      shortfall from contention across 12 workers.
+
+  - name: mist-embeddings-1m
+    path: data/processed/pairs_1m/mist_embeddings.npz
+    produced_by: scripts/20_precompute_mist.py --profile configs/profiles/mac_mps.yaml
+    from: pairs-1m
+    notes: >
+      999,705 molecules, 1296s. Norms 22.190 / 22.277 / 22.366 (min/mean/max).
+      The mean is 22.277 at 1k, at 20K and at 1M, so MIST's narrow cone is
+      confirmed across three orders of magnitude. Not checksummed, for the
+      reasons under mist-embeddings-1k.
+
+  - name: dinov2-features-1m
+    path: data/processed/pairs_1m/dinov2_224.npz
+    produced_by: scripts/21_precompute_vision.py --track configs/tracks/arm_b_predictive.yaml
+    from: pairs-1m
+    notes: >
+      1,995,454 frozen DINOv2 features, 384-d, 4980s at batch 128 / 8 workers.
+      That profile setting was measured against 16/4 and 256/12 on the 20K set
+      (100s, 383s, 137s) and the three caches are BIT-IDENTICAL, max absolute
+      delta 0.0. Track-specific for the reasons under dinov2-features-20k.
+
+      This cache is what the ridge ceiling of +0.5232 was measured on, the
+      number that broke the small-scale log-linear scaling law.
+
+  - name: aligned-heads-1m-evalclean
+    path: runs/aligned_1m_evalclean/{arm_a_siglip,arm_b_predictive}/best.pt
+    produced_by: >
+      scripts/30_train.py --track configs/tracks/{arm_a_siglip,arm_b_predictive}.yaml
+      --pairs data/processed/pairs_1m/pairs_evalclean.csv
+      --cache data/processed/pairs_1m/mist_embeddings.npz
+      --features data/processed/pairs_1m/dinov2_224.npz
+    from: [pairs-1m, dinov2-features-1m, moleculenet-bace, moleculenet-lipophilicity, moleculenet-tox21]
+    notes: >
+      The 1M v1 projection heads. Trained on pairs_evalclean.csv, the 1M pair
+      manifest minus the 170 depiction rows of the 85 molecules that overlap any
+      eval set (BACE + Lipophilicity + both Tox21 endpoints; BBBP/ESOL/WildMol's 86
+      were already pruned when pairs_1m was built). Deduped against every eval set,
+      so every reported 1M probe number comes from these. Arm B centered cosine
+      +0.5175 reproduces exactly and BBBP/ESOL/BACE/Lipo reproduce within MPS
+      run-to-run noise, so this recipe is the checked way to rebuild them: the
+      checkpoints are head-only, ~800 KB each, and gitignored like all of runs/.
+
+  - name: pairs-20k
+    path: data/processed/pairs_20k/
+    produced_by: generation/scripts/20_build_pair_set.py --per-molecule 2
+    from: train-molecules-20k
+    notes: >
+      39,897 depictions of 19,993 molecules, 930s of generation. 99 depictions
+      failed (0.25%, all "RanDepict returned no image", consistent with 0.2% at
+      1k). 80.3% round-trip to the input InChIKey, consistent with 81.4% at 1k.
+
+      Observed rate 154,405 depictions/hour against the 173,479/hour measured in
+      the benchmark, an 11% shortfall attributable to GPU contention from a
+      concurrent training run. The benchmark holds.
+
+      This set exists because 1k could prove the loop runs but could not support
+      any conclusion drawn from it.
+
+  - name: mist-embeddings-20k
+    path: data/processed/pairs_20k/mist_embeddings.npz
+    produced_by: scripts/20_precompute_mist.py --profile configs/profiles/mac_mps.yaml
+    from: pairs-20k
+    notes: >
+      19,993 molecules, 30.6s. Norms 22.203 / 22.277 / 22.353 (min/mean/max),
+      essentially identical to the 1k set's 22.210 / 22.277 / 22.344. The narrow
+      cone that makes raw cosine misleading is a property of MIST, not of a small
+      sample. Not checksummed, for the reasons under mist-embeddings-1k.
+
+  - name: dinov2-features-20k
+    path: data/processed/pairs_20k/dinov2_224.npz
+    produced_by: scripts/21_precompute_vision.py --track configs/tracks/arm_b_predictive.yaml
+    from: pairs-20k
+    notes: >
+      39,897 frozen DINOv2 features, 384-d, 383s to build. Valid only while the
+      backbone is frozen, which is what makes the cached and live paths
+      numerically identical (asserted exactly in tests).
+
+      TRACK-SPECIFIC, unlike the MIST cache: features depend on the backbone and
+      the resolution, so a track changing either needs its own file. The cache
+      records model_id, image_size and trainable, and refuses to load against a
+      track it does not match. Wrong-resolution features would still be 384-d
+      floats that train perfectly well and merely score worse, which reads as a
+      result rather than a bug.
+
+  - name: mist-embeddings-1k
+    path: data/processed/pairs_1k/mist_embeddings.npz
+    produced_by: scripts/20_precompute_mist.py --profile configs/profiles/mac_mps.yaml
+    from: pairs-1k
+    notes: >
+      The alignment target: one 512-d frozen-MIST vector per molecule, keyed by
+      InChIKey. Deliberately not checksummed here. It is reproducible from
+      pairs-1k and a pinned model checkpoint, and float output is not
+      bit-identical across devices, so a checksum would fail for reasons that
+      say nothing about correctness. The script re-reads what it wrote and the
+      cache is regenerated rather than trusted.
+
+      Note for anyone reading a cosine off these vectors: they occupy a narrow
+      cone. Two unrelated molecules sit at cosine 0.517, and the set centroid
+      scores 0.720 against an average member. Report centroid-centered cosine.

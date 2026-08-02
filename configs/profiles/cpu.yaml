@@ -1,0 +1,13 @@
+# CPU only. Slow, and the reason it exists is that `resolve_device` deliberately refuses to fall
+# back: without a profile naming cpu, a machine with neither CUDA nor MPS cannot run anything at
+# all, and "GPU optional" in the README would be false.
+
+name: cpu
+device: cpu
+dtype: float32
+batch_size: 32 # precompute only; the training batch size is track.optim.batch_size
+num_workers: 4
+pin_memory: false
+gradient_checkpointing: false
+compile: false
+max_molecules: null # null means "all". Pass --limit for a short run

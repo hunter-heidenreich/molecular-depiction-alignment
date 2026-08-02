@@ -1,0 +1,11 @@
+# Full-scale training profile. Measured on a rented A100-SXM4-40GB with 30 vCPUs.
+
+name: a100
+device: cuda
+dtype: bfloat16
+batch_size: 256 # precompute only; the training batch size is track.optim.batch_size
+num_workers: 24 # PNG decode is the bottleneck, and the card is input-starved below this
+pin_memory: true
+gradient_checkpointing: false # peak allocation is under 9 GB of 40, and it costs 26% throughput
+compile: true # 1.43x on both trainable modes
+max_molecules: null # null means "all"

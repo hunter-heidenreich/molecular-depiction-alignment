@@ -1,0 +1,44 @@
+# v2, Arm B (predictive), top-4-blocks unfrozen. One of four v2 tracks: {arm_a, arm_b} x {lora, top_blocks},
+# the arms compared within a mode and the modes swept. Must differ from v2_arm_a_siglip_top_blocks.yaml
+# only in `objective` and `loss` (invariant 7); `assert_comparable` refuses the pair otherwise.
+
+name: v2_arm_b_predictive_top_blocks
+objective: predictive
+
+text_tower:
+  model_id: mist-models/mist-28M-ti624ev1
+  pooling: cls # first token, never mean; see invariant 3
+  frozen: true
+  embed_dim: 512
+
+vision_tower:
+  model_id: vit_small_patch14_reg4_dinov2.lvd142m
+  embed_dim: 384
+  image_size: 224 # 518 did not transfer to real depictions, and would confound the unfreeze
+  trainable: top_blocks
+  # The top 4 of 12 blocks plus the final norm, ~7.1M trainable params at full rank. It attacks the
+  # v1 finding that the features are 54.3% style, on the hypothesis that re-keying them onto
+  # topology is a larger edit than a rank-16 update can express. The sweep against `lora` tests it.
+  top_blocks: 4
+
+projection:
+  dim: 512
+  hidden_dim: null # null is a single linear layer
+  dropout: 0.0
+
+loss:
+  kind: smooth_l1 # smooth_l1 | cosine
+  beta: 1.0
+
+optim:
+  lr: 1.0e-4
+  weight_decay: 0.05
+  epochs: 24 # from the frozen-backbone runs; the unfrozen curve is unmeasured
+  warmup_frac: 0.05 # a fraction of the run, never an absolute step count
+  batch_size: 256 # here, not in the profile: it sets Arm A's negative count
+  backbone_lr_mult: 0.1 # one scalar for both arms; a per-arm schedule would break invariant 7
+
+eval:
+  centroid_sample: 50000 # the centroid is re-estimated each epoch by a pass over train
+
+seed: 0

@@ -1,0 +1,37 @@
+# Arm B: predictive alignment. Regress the frozen MIST embedding directly from the depiction, in
+# latent space, with no negatives. The JEPA move.
+#
+# Must differ from arm_a_siglip.yaml only in `objective` and `loss` (invariant 7).
+
+name: arm_b_predictive
+objective: predictive
+
+text_tower:
+  model_id: mist-models/mist-28M-ti624ev1
+  pooling: cls # first token, never mean; see invariant 3
+  frozen: true
+  embed_dim: 512
+
+vision_tower:
+  model_id: vit_small_patch14_reg4_dinov2.lvd142m
+  embed_dim: 384
+  image_size: 224 # not the 518 the checkpoint was trained at
+  trainable: projection_only
+
+projection:
+  dim: 512
+  hidden_dim: null # null is a single linear layer
+  dropout: 0.0
+
+loss:
+  kind: smooth_l1 # smooth_l1 | cosine
+  beta: 1.0
+
+optim:
+  lr: 1.0e-4
+  weight_decay: 0.05
+  epochs: 24 # measured at 1M: Arm B is flat from epoch 17
+  warmup_frac: 0.05 # a fraction of the run, never an absolute step count
+  batch_size: 256 # here, not in the profile: it sets Arm A's negative count
+
+seed: 0
