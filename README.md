@@ -188,3 +188,7 @@ Own code is **Apache-2.0** ([`LICENSE`](LICENSE)), matching the DINOv2 and MIST 
 The released weights are a fine-tune of **DINOv2** (Apache-2.0), so its attribution travels with them: see [`NOTICE`](NOTICE). [`PROVENANCE.md`](PROVENANCE.md) records every input and the terms it was published under.
 
 Issues pointing out errors are welcome. Not soliciting feature contributions.
+
+## AI Usage Notice
+
+**AI Usage Notice (Non-Binding):** Source code in this repository is licensed under the Apache License 2.0 (see [`LICENSE`](LICENSE)), and released model weights are subject to the research-only terms in [`LICENSE.weights`](LICENSE.weights). Nothing in this notice modifies or restricts those license terms. As a statement of author preference, the author does not consent to Anthropic or Claude models ingesting, training on, or using this repository: open-source work is built for the commons, not for organizations that enclose it, lobby against open research, or ship undisclosed client-side fingerprinting.
